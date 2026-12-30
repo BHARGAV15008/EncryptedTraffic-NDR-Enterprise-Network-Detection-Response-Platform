@@ -1,0 +1,54 @@
+{
+  "success": false,
+  "message": "Not started",
+  "data_shape": [
+    10000,
+    12
+  ],
+  "num_classes": 7,
+  "class_distribution": {
+    "0": 5970,
+    "6": 1045,
+    "3": 984,
+    "1": 543,
+    "2": 530,
+    "4": 485,
+    "5": 443
+  },
+  "num_features": 100,
+  "model_type": null,
+  "best_epoch": 0,
+  "training_time": null,
+  "train_metrics": {
+    "accuracy": [
+      0.51421875
+    ]
+  },
+  "val_metrics": {
+    "accuracy": [
+      0.596875
+    ]
+  },
+  "test_metrics": {
+    "accuracy": 0.597,
+    "balancedAccuracy": 0.1429,
+    "precision_micro": 0.597,
+    "recall_micro": 0.597,
+    "f1_micro": 0.597,
+    "precision_macro": 0.0853,
+    "recall_macro": 0.1429,
+    "f1_macro": 0.1068,
+    "precision_weighted": 0.3564,
+    "recall_weighted": 0.597,
+    "f1_weighted": 0.4463,
+    "rocAuc_ovr": 0.5068,
+    "rocAuc_ovo": 0.4995,
+    "top1Accuracy": 0.597,
+    "top2Accuracy": 0.688,
+    "top3Accuracy": 0.782,
+    "logLoss": 1.4293
+  },
+  "model_path": "/run/media/technog/Practices/IDS for Encrypted Traffic with ML (Encrypted IDS)/encryptedTrafficIDS/outputs/batch_encrypted_sdn_flows/models/hybrid_cnn_bilstm_attention_best.pth",
+  "report_path": null,
+  "errors": []
+}

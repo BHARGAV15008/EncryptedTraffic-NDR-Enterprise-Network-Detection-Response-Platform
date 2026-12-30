@@ -1,0 +1,68 @@
+# Customer On-Prem / Air-Gapped Appliance Docker Compose
+# Deploy: ./deploy.sh --mode onprem
+
+services:
+  redis:
+    image: redis:7-alpine
+    container_name: ndr-onprem-redis
+    restart: unless-stopped
+    command: redis-server --appendonly yes --maxmemory 1gb --maxmemory-policy allkeys-lru
+    volumes: [onprem-redis-data:/data]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  ndr-appliance-api:
+    build:
+      context: ../../..
+      dockerfile: encryptedTrafficIDS/deployment/docker/Dockerfile
+    image: encrypted-ndr:latest
+    container_name: ndr-onprem-api
+    restart: unless-stopped
+    ports: ["8000:8000", "2055:2055/udp", "4739:4739/udp"]
+    environment:
+      - ENVIRONMENT=onprem-appliance
+      - REDIS_URL=redis://redis:6379/0
+      - MODEL_PATH=/app/outputs/checkpoints/model_000.pt
+    volumes:
+      - onprem-pcaps:/app/forensics/pcaps
+    depends_on:
+      redis: {condition: service_healthy}
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
+      interval: 20s
+      timeout: 5s
+      retries: 5
+
+  edge-sensor:
+    build:
+      context: ../../..
+      dockerfile: encryptedTrafficIDS/sensor/Dockerfile
+    image: encrypted-ndr-sensor:latest
+    container_name: ndr-onprem-sensor
+    restart: unless-stopped
+    network_mode: host
+    cap_add: [NET_RAW, NET_ADMIN]
+    environment:
+      - NDR_CONSOLE_URL=http://127.0.0.1:8000
+      - NDR_INTERFACE=${NDR_INTERFACE:-auto}
+      - NDR_ENROLLMENT_TOKEN=${NDR_ENROLLMENT_TOKEN:-}
+    depends_on:
+      ndr-appliance-api: {condition: service_healthy}
+
+  soc-frontend:
+    build:
+      context: ../../..
+      dockerfile: encryptedTrafficIDS/deployment/docker/Dockerfile.frontend
+    image: encrypted-ndr-frontend:latest
+    container_name: ndr-onprem-frontend
+    restart: unless-stopped
+    ports: ["3001:80"]
+    depends_on:
+      ndr-appliance-api: {condition: service_healthy}
+
+volumes:
+  onprem-redis-data:
+  onprem-pcaps:
