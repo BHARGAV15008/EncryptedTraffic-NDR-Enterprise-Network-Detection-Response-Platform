@@ -1,0 +1,18 @@
+{
+  "company_name": "Acme Enterprise Security",
+  "org_id": "ORG-NDR-001",
+  "gateway_site": "HQ-Core-Gateway-01",
+  "analyst_name": "SOC Lead",
+  "soc_email": "soc@enterprise.local",
+  "interface": "wlp3s0",
+  "capture_mode": "af_packet",
+  "bpf_filter": "ip and (tcp or udp)",
+  "ring_buffer_mb": 128,
+  "netflow_port": 2055,
+  "ipfix_port": 4739,
+  "auto_block_threshold": 88,
+  "analyst_approval_threshold": 65.0,
+  "dry_run": true,
+  "siem_cef_host": "127.0.0.1",
+  "siem_cef_port": 514
+}

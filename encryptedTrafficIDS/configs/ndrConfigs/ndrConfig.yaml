@@ -1,0 +1,188 @@
+# ============================================================================
+# ENTERPRISE NDR PLATFORM CONFIGURATION
+# ============================================================================
+# Configures Distributed Streaming, Entity Correlation, MITRE ATT&CK,
+# Threat Intelligence, Autonomous SOAR, SIEM Exporters, and SOC API.
+# ============================================================================
+
+ndr:
+  platform_name: "EncryptedTraffic-NDR"
+  version: "2.0.0"
+  environment: "production"
+  node_id: "${NDR_NODE_ID:-ndr-node-01}"
+
+# ----------------------------------------------------------------------------
+# 1. High-Throughput Distributed Ingestion & Streaming
+# ----------------------------------------------------------------------------
+streaming:
+  ingestor:
+    mode: "af_packet" # af_packet | libpcap | netflow | ipfix | synthetic
+    interface: "auto" # auto (default route) | any (all interfaces) | eth0 | enp2s0
+    promiscuous: true
+    snaplen: 2048
+    ring_buffer_mb: 128
+    bpf_filter: "ip and (tcp or udp)"
+    flow_timeout_seconds: 30
+    idle_timeout_seconds: 10
+    netflow_listen_host: "0.0.0.0"
+    netflow_listen_port: 2055
+    ipfix_listen_port: 4739
+
+  broker:
+    backend: "redis_streams" # kafka | redis_streams | memory
+    kafka:
+      bootstrap_servers: "kafka:9092"
+      topic_flows: "ndr.flows.raw"
+      topic_alerts: "ndr.alerts.high"
+      consumer_group: "ndr-inference-workers"
+      batch_size: 256
+      linger_ms: 10
+      compression_type: "lz4"
+    redis_streams:
+      url: "${REDIS_URL:-redis://redis:6379/0}"
+      stream_flows: "ndr:stream:flows"
+      stream_alerts: "ndr:stream:alerts"
+      consumer_group: "ndr-inference-workers"
+      max_len: 100000
+      block_ms: 500
+
+  fingerprinting:
+    enable_ja3: true
+    enable_ja3s: true
+    enable_ja4: true
+    enable_tls_entropy: true
+
+# ----------------------------------------------------------------------------
+# 2. Entity-Centric Behavioral Correlation & MITRE ATT&CK Engine
+# ----------------------------------------------------------------------------
+correlation:
+  redis_url: "${REDIS_URL:-redis://redis:6379/0}"
+  profile_ttl_seconds: 86400
+  ewma_alpha: 0.35
+  subnet_prefix_v4: 24
+  risk_thresholds:
+    low: 25.0
+    medium: 50.0
+    high: 75.0
+    critical: 90.0
+
+  detectors:
+    c2_beaconing:
+      enabled: true
+      min_connections: 6
+      autocorr_threshold: 0.72
+      max_jitter_cv: 0.25
+    lateral_movement:
+      enabled: true
+      internal_cidrs:
+        - "10.0.0.0/8"
+        - "172.16.0.0/12"
+        - "192.168.0.0/16"
+      sensitive_ports: [22, 135, 139, 445, 3389, 5985, 5986]
+      unique_dst_threshold: 4
+      window_seconds: 300
+    dns_tunneling:
+      enabled: true
+      entropy_threshold: 3.6
+      max_label_length: 32
+      txt_ratio_threshold: 0.30
+    data_exfiltration:
+      enabled: true
+      min_outbound_bytes: 10485760 # 10 MB
+      upload_download_ratio: 4.0
+      burst_window_seconds: 120
+
+# ----------------------------------------------------------------------------
+# 3. Threat Intelligence & Autonomous Response / SOAR
+# ----------------------------------------------------------------------------
+threat_intel:
+  cache_ttl_seconds: 3600
+  local_blocklist_path: "configs/ndrConfigs/ioc_blocklist.json"
+  misp:
+    enabled: false
+    url: "${MISP_URL:-https://misp.internal}"
+    api_key: "${MISP_API_KEY:-}"
+    verify_ssl: true
+    poll_interval_seconds: 900
+  taxii:
+    enabled: false
+    discovery_url: "${TAXII_URL:-https://taxii.internal/taxii2/}"
+    collection_id: "${TAXII_COLLECTION_ID:-}"
+    username: "${TAXII_USER:-}"
+    password: "${TAXII_PASS:-}"
+    poll_interval_seconds: 900
+
+soar:
+  enabled: true
+  auto_block_threshold: 88.0
+  analyst_approval_threshold: 65.0
+  quarantine_ttl_seconds: 3600
+  dry_run: true # Set to false in production to execute live firewall commands
+
+  pcap_slicing:
+    enabled: true
+    output_dir: "forensics/pcaps"
+    pre_alert_seconds: 15
+    post_alert_seconds: 15
+    max_packets_per_slice: 5000
+    trigger_severities: ["high", "critical"]
+
+  notifications:
+    slack:
+      enabled: false
+      webhook_url: "${SLACK_WEBHOOK_URL:-}"
+    teams:
+      enabled: false
+      webhook_url: "${TEAMS_WEBHOOK_URL:-}"
+    pagerduty:
+      enabled: false
+      routing_key: "${PAGERDUTY_ROUTING_KEY:-}"
+    webhook:
+      enabled: false
+      url: "${SOAR_WEBHOOK_URL:-}"
+      secret: "${SOAR_WEBHOOK_SECRET:-}"
+
+  firewall:
+    backend: "nftables" # nftables | iptables | pfsense | fortigate | paloalto
+    nftables_table: "inet ndr_filter"
+    nftables_chain: "ndr_quarantine"
+    pfsense:
+      url: "${PFSENSE_URL:-}"
+      api_key: "${PFSENSE_API_KEY:-}"
+    fortigate:
+      url: "${FORTIGATE_URL:-}"
+      api_token: "${FORTIGATE_TOKEN:-}"
+      vdom: "root"
+    paloalto:
+      url: "${PALOALTO_URL:-}"
+      api_key: "${PALOALTO_API_KEY:-}"
+
+# ----------------------------------------------------------------------------
+# 4. Enterprise SIEM Integrations
+# ----------------------------------------------------------------------------
+siem:
+  enabled: true
+  device_vendor: "EncryptedTrafficNDR"
+  device_product: "NDR-Platform"
+  device_version: "2.0.0"
+  exporters:
+    cef:
+      enabled: true
+      transport: "syslog_udp" # syslog_udp | syslog_tcp | file
+      host: "${SIEM_CEF_HOST:-127.0.0.1}"
+      port: 514
+      file_path: "logs/siem_cef.log"
+    leef:
+      enabled: false
+      transport: "syslog_tcp"
+      host: "${SIEM_LEEF_HOST:-127.0.0.1}"
+      port: 514
+      file_path: "logs/siem_leef.log"
+    syslog:
+      enabled: true
+      format: "rfc5424"
+      transport: "udp"
+      host: "${SIEM_SYSLOG_HOST:-127.0.0.1}"
+      port: 514
+      facility: 13 # log audit
+      file_path: "logs/siem_syslog.log"

@@ -1,0 +1,21 @@
+{
+  "ips": [
+    "185.220.101.45",
+    "45.155.205.99",
+    "194.26.135.77",
+    "91.92.240.112"
+  ],
+  "domains": [
+    "c2-beacon-update.evil-cdn.net",
+    "exfil-drop.darkrelay.org",
+    "tunnel.dns-c2.example"
+  ],
+  "ja3": [
+    "e7d705a3286e19ea42f587b344ee6865",
+    "6734f37431670b3ab4292b8f60f29984"
+  ],
+  "ja4": [
+    "t13d1516h2_8daaf6152771_e5627efa2ab1",
+    "t12d190800_d83cc789557e_16bb9436625d"
+  ]
+}
